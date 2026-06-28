@@ -281,6 +281,7 @@ fun MorseScreen(
                         learnPhase           = learnPhase,
                         wordCursor           = wordCursor,
                         totalWords           = totalWords,
+                        wordIndices          = wordIndices,
                         onStart              = { vm.startLearnWord() },
                         onStartFromBeginning = { vm.startLearnFromBeginning() },
                         onReplay             = { vm.startLearnWord() },
@@ -298,6 +299,39 @@ fun MorseScreen(
 // ── Learn view ────────────────────────────────────────────────────────────────
 
 @Composable
+private fun LearnContextText(
+    tokens: List<Token>,
+    wordIndices: IntArray,
+    wordCursor: Int,
+    modifier: Modifier = Modifier
+) {
+    if (wordIndices.isEmpty() || wordCursor !in wordIndices.indices) return
+    val primaryColor   = MaterialTheme.colorScheme.primary
+    val outlineColor   = MaterialTheme.colorScheme.outline
+    val onSurfaceColor = MaterialTheme.colorScheme.onSurface
+
+    val windowSize = 12
+    val start      = maxOf(0, wordCursor - windowSize)
+    val hasMore    = start > 0
+
+    val annotated = buildAnnotatedString {
+        if (hasMore) {
+            pushStyle(SpanStyle(color = outlineColor)); append("…"); pop()
+        }
+        for (i in start until wordCursor) {
+            if (i > start || hasMore) append(" ")
+            append(tokens.getOrNull(wordIndices[i])?.text ?: "")
+        }
+        if (wordCursor > start || hasMore) append(" ")
+        pushStyle(SpanStyle(color = primaryColor, fontWeight = FontWeight.Bold))
+        append("____")
+        pop()
+    }
+    Text(text = annotated, style = MaterialTheme.typography.bodyLarge.copy(color = onSurfaceColor),
+        modifier = modifier)
+}
+
+@Composable
 private fun LearnView(
     tokens: List<Token>,
     activeIdx: Int?,
@@ -305,6 +339,7 @@ private fun LearnView(
     learnPhase: LearnPhase,
     wordCursor: Int,
     totalWords: Int,
+    wordIndices: IntArray,
     onStart: () -> Unit,
     onStartFromBeginning: () -> Unit,
     onReplay: () -> Unit,
@@ -335,8 +370,14 @@ private fun LearnView(
     Column(
         modifier = modifier.padding(horizontal = 24.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+        verticalArrangement = Arrangement.Top
     ) {
+        if (learnPhase != LearnPhase.IDLE && learnPhase != LearnPhase.COMPLETE) {
+            LearnContextText(tokens, wordIndices, wordCursor, Modifier.fillMaxWidth())
+            Spacer(Modifier.height(24.dp))
+        }
+        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
         when (learnPhase) {
 
             LearnPhase.IDLE -> {
@@ -489,6 +530,8 @@ private fun LearnView(
                 )
             }
         }
+        } // Column
+        } // Box
     }
 }
 
